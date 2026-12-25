@@ -1,12 +1,15 @@
 {
     "name": "favilicous2",
-    "version": "0.0.0",
+    "version": "0.0.1",
     "description": "only deps",
     "license": "all rights reserved",
     "private": true,
+    "type": "module",
     "devDependencies": {
-        "eslint": "8.30.0",
-        "web-ext": "7.4.0",
-        "npm-check-updates": "16.6.2"
+        "@eslint/eslintrc": "^3.3.7",
+        "@eslint/js": "10.0.1",
+        "eslint": "10.17.0",
+        "npm-check-updates": "23.1.1",
+        "web-ext": "^10.10.0"
     }
 }
