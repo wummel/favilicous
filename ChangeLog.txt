@@ -1,5 +1,7 @@
 0.22 (released xx.xx.xxxx)
   * Remove embedded jquery and masonry, use vanilla js and css columns
+  * Several code cleanups and minor bug fixes.
+  * Updated code to manifest v3
 
 0.21 (released 26.12.2022)
   * Rename package to favilicios2
