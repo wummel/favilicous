@@ -45,11 +45,11 @@ function el(tag, attrs, ...children) {
  */
 function initBookmarks() {
     browser.bookmarks.onChanged.addListener(displayBookmarks);
-    // XXX unsupported in Firefox
-    //browser.bookmarks.onChildrenReordered.addListener(displayBookmarks);
+    // note: unsupported in Firefox
+    // browser.bookmarks.onChildrenReordered.addListener(displayBookmarks);
     browser.bookmarks.onCreated.addListener(displayBookmarks);
-    // XXX unsupported in Firefox
-    //browser.bookmarks.onImportEnded.addListener(displayBookmarks);
+    // note: unsupported in Firefox
+    // browser.bookmarks.onImportEnded.addListener(displayBookmarks);
     browser.bookmarks.onMoved.addListener(displayBookmarks);
     browser.bookmarks.onRemoved.addListener(displayBookmarks);
     displayBookmarks();
@@ -376,7 +376,6 @@ function getFavicon(url) {
 
 /**
  * Get URL to favicon image or folder image.
- * Needs the "chrome://favicon/" permission.
  * @param {string} url The bookmark URL.
  * @return {string}
  * @private
