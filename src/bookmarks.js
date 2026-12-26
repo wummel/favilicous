@@ -106,7 +106,7 @@ function handleRoot(tree) {
  * @type {Set<string>}
  * @private
  */
-const DISPLAYABLE_PROTOCOLS = new Set(['http:', 'https:', 'ftp:']);
+const DISPLAYABLE_PROTOCOLS = new Set(['http:', 'https:']);
 
 
 /**
