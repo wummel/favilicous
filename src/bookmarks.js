@@ -1,10 +1,48 @@
-/* global $, initI18nHtml */
+/* global initI18nHtml */
 
 /**
  * The background page.
  * @private
  */
-var bgPage = null;
+let bgPage = null;
+
+/**
+ * Bookmark folder elements, indexed by bookmark folder ID.
+ * @type {Map<string, {div: Element, ul: Element, title: Element}>}
+ * @private
+ */
+const folderEls = new Map();
+
+/**
+ * The #bookmarks container element.
+ * @type {Element}
+ * @private
+ */
+let bookmarksEl = null;
+
+
+/**
+ * Create an HTML element with attributes and children.
+ * @param {string} tag tag name
+ * @param {Object<string, string>} attrs attributes
+ * @param {...(Node|string)} children child nodes and text
+ * @return {Element}
+ * @private
+ */
+function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs || {})) {
+        if (key === 'text') {
+            node.textContent = value;
+        } else if (key === 'class') {
+            node.className = value;
+        } else {
+            node.setAttribute(key, value);
+        }
+    }
+    node.append(...children);
+    return node;
+}
 
 
 /**
@@ -39,7 +77,7 @@ function initBookmarks() {
 
 /**
  * Log errors to console.
- * @param {string} error message
+ * @param {string} msg error message
  * @private
  */
 function logError(msg) {
@@ -69,25 +107,20 @@ function clearCache() {
 
 /**
  * Display bookmarks from root node.
- * @param {Array<BookmarkTreeNode>} Array with root bookmark folder
+ * @param {Array<BookmarkTreeNode>} tree Array with root bookmark folder
  * @private
  */
 function handleRoot(tree) {
-    $('#bookmarks').empty();
+    folderEls.clear();
+    bookmarksEl.replaceChildren();
     tree.forEach(function(root) {
         if (root.children) {
             root.children.forEach(function(child) {
                 // Several folders, eg. the 'Bookmark Bar' and 'Other Bookmarks' are immediate
                 // children of the root bookmark.
-                handleRootfolder(child);
+                handleRootFolder(child);
             });
         }
-    });
-    // arrange in a masonry
-    $('#bookmarks').masonry({
-        columnWidth: 50,
-        itemSelector: '.grid-item',
-        gutter: 1
     });
     fillBookmarkFolders(tree);
 }
@@ -99,7 +132,7 @@ function handleRoot(tree) {
  * @private
  */
 function fillBookmarkFolders(tree) {
-    var bookmarkFolders = getBookmarkFolders();
+    const bookmarkFolders = getBookmarkFolders();
     tree.forEach(function(root) {
         if (root.children) {
             root.children.forEach(function(child) {
@@ -120,7 +153,7 @@ function fillBookmarkFolders(tree) {
  * Check if given URL should be ignored.
  * Ignored URLs are place: and data: URLs.
  * @param {string} url the URL to check
- * @return {bool} true if URL is to be ignored, else false
+ * @return {boolean} true if URL is to be ignored, else false
  * @private
  */
 function ignoreLink(url) {
@@ -130,29 +163,50 @@ function ignoreLink(url) {
 
 
 /**
- * Display bookmarks from root folder.
- * @param  {BookmarkTreeNode} bookmark the bookmark folder node
+ * Build the grid-item div for a bookmark folder.
+ * @param {BookmarkTreeNode} bookmark the bookmark folder node
+ * @return {{div: Element, ul: Element, title: Element}}
  * @private
  */
-function handleRootfolder (bookmark) {
+function createFolderEls(bookmark) {
+    const div = el('div', {'class': 'grid-item'});
+    const title = el('a', {
+        'class': 'group_title',
+        'href': '#',
+        'title': bookmark.title,
+        'text': getBookmarkTitle(bookmark)
+    });
+    const ul = el('ul');
+    div.append(title, ul);
+    const els = {div, ul, title};
+    folderEls.set(bookmark.id, els);
+    bookmarksEl.append(div);
+    return els;
+}
+
+
+/**
+ * Display bookmarks from root folder.
+ * @param {BookmarkTreeNode} bookmark the bookmark folder node
+ * @private
+ */
+function handleRootFolder(bookmark) {
     if (!bookmark.children) return;
-    // track if folder has links
-    var hasLinkAlone = false;
+    let folderElsEntry = null;
     bookmark.children.forEach(function(child) {
-        if (child.type == 'bookmark') {
+        if (child.type === 'bookmark' ||
+            (child.type === undefined && child.url !== undefined)) {
             // it is a link
             if (!ignoreLink(child.url)) {
-                if (!hasLinkAlone) {
-                    // make div for links
-                    $('#bookmarks').append(getFolderHtml(bookmark));
-                    hasLinkAlone = true;
+                if (!folderElsEntry) {
+                    folderElsEntry = createFolderEls(bookmark);
                 }
-                $('#'+bookmark.id+' ul').append(getLinkHtml(child));
+                folderElsEntry.ul.append(getLinkEl(child));
             }
-        } else if (child.type == 'folder') {
+        } else if (child.type === 'folder') {
             // it is a folder
             handleFolder(child);
-        } else if (child.type == 'separator') {
+        } else if (child.type === 'separator') {
             // ignore
         } else {
             logError('unknown bookmark type in root folder: ' + child.type);
@@ -166,36 +220,33 @@ function handleRootfolder (bookmark) {
  * @param {BookmarkTreeNode} bookmark the bookmark folder node
  * @private
  */
-function handleFolder (bookmark) {
+function handleFolder(bookmark) {
     if (!bookmark.children) return;
-    // create new div element to store folder links
-    $('#bookmarks').append(getFolderHtml(bookmark));
-    var divUl = $('#'+bookmark.id+' ul');
-    fillFolder(bookmark.children, divUl, bookmark.id);
+    const els = createFolderEls(bookmark);
+    fillFolder(bookmark.children, els, bookmark.id);
 }
 
 
 /**
- * Fill a div with folder children
+ * Fill a folder's ul with its children.
  * @param {Array<BookmarkTreeNode>} children the folder children
- * @param {Element} divUl the <div><ul> element to write into
- * @param {string} divId the <div id=""> ID
+ * @param {{div: Element, ul: Element, title: Element}} els folder elements
+ * @param {string} divId the id of the folder div
  * @private
  */
-function fillFolder(children, divUl, divId) {
+function fillFolder(children, els, divId) {
     children.forEach(function(child) {
-        if (child.type == 'bookmark') {
+        if (child.type === 'bookmark') {
             if (!ignoreLink(child.url)) {
                 // add link to list
-                divUl.append(getLinkHtml(child));
+                els.ul.append(getLinkEl(child));
             }
-        } else if (child.type == 'folder') {
+        } else if (child.type === 'folder') {
             // add folder link
-            divUl.append(getSubfolderHtml(child));
-            $('#'+child.id).click(getChangeFolderFunc(divId, child.id));
-        } else if (child.type == 'separator') {
+            els.ul.append(getSubfolderEl(child, divId));
+        } else if (child.type === 'separator') {
             // add separator
-            divUl.append('<li><hr/></li>');
+            els.ul.append(el('li', {}, el('hr')));
         } else {
             logError('unknown bookmark type in folder: ' + child.type);
         }
@@ -204,48 +255,31 @@ function fillFolder(children, divUl, divId) {
 
 
 /**
- * Get function for a folder to display after changing into it
- * @param {string} divId the <div id=""> id to display folder contents in
- * @param {string} folderId the bookmark folder id
- * @private
- */
-function getChangeFolderFunc(divId, folderId) {
-    return function() {
-        changeFolder(divId, folderId);
-        return false;
-    };
-}
-
-
-/**
  * Replace div contents with children of a certain folder.
- * @param {string} divId the id of <div> element
+ * @param {string} divId the id of the folder div
  * @param {BookmarkTreeNode} folder the folder node
  * @param {Array<BookmarkTreeNode>} children list of folder children nodes
  * @private
  */
 function replaceFolderChildren(divId, folder, children) {
-    var div = $('#' + divId);
-    var divUl = div.find('ul');
-    var divTitle = div.find('.group_title');
-    // empty current div
-    divTitle.empty();
-    divUl.empty();
-    var title = getBookmarkTitle(folder);
-    divTitle.append(title);
-    // now fill it
-    fillFolder(children, divUl, divId);
+    const els = folderEls.get(divId);
+    els.title.textContent = getBookmarkTitle(folder);
+    els.ul.replaceChildren();
+    fillFolder(children, els, divId);
     if (!(folder.id in getBookmarkFolders())) {
         // if it is not a direct child of a root folder add link to go back
-        var html = '<li><a id="b' + folder.id +
-          '" class="group_back">&lt;&lt; Back</a></li>';
-        divUl.append(html);
-        $('#b'+folder.id).click(getChangeFolderFunc(divId, folder.parentId));
+        const back = el('a', {
+            'class': 'group_back',
+            'href': '#',
+            'text': '<< Back'
+        });
+        back.addEventListener('click', function(e) {
+            e.preventDefault();
+            changeFolder(divId, folder.parentId);
+        });
+        els.ul.append(el('li', {}, back));
     }
-    div.fadeIn('fast');
-    $('#bookmarks').masonry({
-        singleMode: true
-    });
+    els.div.hidden = false;
 }
 
 
@@ -253,16 +287,17 @@ function replaceFolderChildren(divId, folder, children) {
  * Replace div contents with bookmarks of given folder ID.
  * @param {string} divId id of <div> element
  * @param {string} folderId id of bookmark folder node
- * @public
+ * @private
  */
 function changeFolder(divId, folderId) {
-    console.log('div='+divId+' folder='+folderId);
-    $('#' + divId).hide();
+    console.log('div=' + divId + ' folder=' + folderId);
+    const els = folderEls.get(divId);
+    if (els) els.div.hidden = true;
     browser.bookmarks.get(folderId).then(
-        function (result) {
-            var folder = result[0];
+        function(result) {
+            const folder = result[0];
             browser.bookmarks.getChildren(folderId).then(
-                function (children) {
+                function(children) {
                     replaceFolderChildren(divId, folder, children);
                 },
                 logError);
@@ -274,11 +309,11 @@ function changeFolder(divId, folderId) {
 /**
  * Get display title of bookmark node.
  * @param {BookmarkTreeNode} bookmark The bookmark node
- * @private
  * @return {string}
+ * @private
  */
 function getBookmarkTitle(bookmark) {
-    var s = bookmark.title;
+    let s = bookmark.title;
     if (s.length < 1) {
         // use URL name without scheme if there is no title
         s = removeScheme(bookmark.url);
@@ -288,58 +323,53 @@ function getBookmarkTitle(bookmark) {
 
 
 /**
- * Get HTML for bookmark link.
+ * Get element for bookmark link.
  * @param {BookmarkTreeNode} bookmark The bookmark node
+ * @return {Element}
  * @private
- * @return {string}
  */
-function getLinkHtml(bookmark) {
-    var hoverTitle = ' title="' + attrquote(bookmark.title) + '"';
-    return '<li><a href="' + attrquote(bookmark.url) + '"' + hoverTitle +
-        '>' + getFavicon(bookmark.url) +
-        htmlquote(getBookmarkTitle(bookmark)) + '</a></div></li>';
+function getLinkEl(bookmark) {
+    const a = el('a', {
+        'href': bookmark.url,
+        'title': bookmark.title
+    }, getFavicon(bookmark.url), getBookmarkTitle(bookmark));
+    return el('li', {}, a);
 }
 
 
 /**
- * Get HTML for bookmark folder.
- * @param {BookmarkTreeNode} bookmark The bookmark folder node
- * @private
- * @return {string}
- */
-function getFolderHtml (bookmark) {
-    var title = getBookmarkTitle(bookmark);
-    var hoverTitle = ' title="' + attrquote(bookmark.title) + '"';
-    return '<div class="grid-item" id="'+bookmark.id+
-           '"><a class="group_title"' + hoverTitle + '>' +
-           htmlquote(title) + '</a><ul></ul></div>';
-}
-
-
-/**
- * Get HTML for bookmark subfolder.
+ * Get element for bookmark subfolder.
  * @param {BookmarkTreeNode} folder The bookmark folder node
+ * @param {string} divId the id of the folder div
+ * @return {Element}
  * @private
- * @return {string}
  */
-function getSubfolderHtml(folder) {
-    var title = getBookmarkTitle(folder);
-    var hoverTitle = ' title="'+attrquote(folder.title)+'"';
-    return '<li><a id="' + folder.id + '"' + hoverTitle + '>' +
-           getFavicon(folder.url) + '<b>' + htmlquote(title) +
-           '</b></a></li>';
+function getSubfolderEl(folder, divId) {
+    const a = el('a', {
+        'href': '#',
+        'title': folder.title
+    }, getFavicon(folder.url), el('b', {'text': getBookmarkTitle(folder)}));
+    a.addEventListener('click', function(e) {
+        e.preventDefault();
+        changeFolder(divId, folder.id);
+    });
+    return el('li', {}, a);
 }
 
 
 /**
- * Get HTML to favicon image or empty string.
+ * Get element for favicon image.
  * @param {string} url The favicon URL.
+ * @return {Element}
  * @private
- * @return {string}
  */
 function getFavicon(url) {
-    var src=getFaviconSrc(url);
-    return '<img class="favicon" src="'+attrquote(src)+'" width="16" height="16"/>';
+    return el('img', {
+        'class': 'favicon',
+        'src': getFaviconSrc(url),
+        'width': '16',
+        'height': '16'
+    });
 }
 
 
@@ -347,18 +377,18 @@ function getFavicon(url) {
  * Get URL to favicon image or folder image.
  * Needs the "chrome://favicon/" permission.
  * @param {string} url The bookmark URL.
- * @private
  * @return {string}
+ * @private
  */
 function getFaviconSrc(url) {
     if (url !== undefined && url !== '') {
-        var ipv4_address_regex = /^([0-9]+\.){3}[0-9]+$/;
-        var onion_address_regex = /\.onion$/;
+        const ipv4_address_regex = /^([0-9]+\.){3}[0-9]+$/;
+        const onion_address_regex = /\.onion$/;
         // use favicon url chrome://favicon/$url
         // XXX favicon cache is not supported in Firefox
         // https://bugzilla.mozilla.org/show_bug.cgi?id=1315616
         //return 'chrome://favicon/' + url;
-        var urlObject = new URL(url);
+        const urlObject = new URL(url);
         if (!urlObject.protocol.startsWith('http') ||
             urlObject.hostname === 'localhost' ||
             urlObject.hostname.match(ipv4_address_regex) ||
@@ -367,13 +397,6 @@ function getFaviconSrc(url) {
             // use plain bookmark icon
             return 'images/bookmark.png';
         }
-        var faviconUrl = urlObject.scheme+'://'+urlObject.host+'/favicon.ico';
-        $.ajax({
-            url: faviconUrl,
-            type: 'HEAD',
-            success: function() {
-            }
-        });
         // use unofficial(?) favicon cache from duckduckgo
         return 'https://icons.duckduckgo.com/ip3/' + urlObject.host + '.ico';
     }
@@ -383,37 +406,11 @@ function getFaviconSrc(url) {
 
 
 /**
- * Quote an HTML attribute value by HTML-encoding all double quotes.
- * @param {string} value the attribute value to quote
- * @private
- * @return {string}
- */
-function attrquote(value) {
-    return value.replace(/"/g, '&quot;');
-}
-
-
-/**
- * Quote an HTML text by HTML-encoding ampersands and
- * tag characters.
- * @param {string} value the text to quote
- * @private
- * @return {string}
- */
-function htmlquote(value) {
-    return value
-        .replace(/&/g, '&amp;')
-        .replace(/>/g, '&gt;')
-        .replace(/</g, '&lt;');
-}
-
-
-/**
  * Remove scheme from URL
  * http://www.example.com/bla --> www.example.com/bla
  * @param {string} url The bookmark URL.
- * @private
  * @return {string}
+ * @private
  */
 function removeScheme(url) {
     if (url.indexOf(':') !== -1)
@@ -427,14 +424,14 @@ function removeScheme(url) {
 /**
  * Initialize bookmarks on page load.
  */
-document.addEventListener('DOMContentLoaded', function () {
+document.addEventListener('DOMContentLoaded', function() {
     initI18nHtml();
+    bookmarksEl = document.getElementById('bookmarks');
     bgPage = browser.extension.getBackgroundPage();
     if (bgPage) {
-        $('#bgPageNotReady').hide();
+        document.getElementById('bgPageNotReady').hidden = true;
         initBookmarks();
-    }
-    else {
+    } else {
         // since the background.html takes a while to start, and
         // getBackgroundPage() returns null before that, try again after
         // a short wait time.

@@ -5,18 +5,20 @@ body {
 
 #bookmarks {
     margin-top: 20px;
+    columns: 220px;
+    column-gap: 15px;
 }
 
-#bookmarks div {
+#bookmarks .grid-item {
     background-color: #ffffff;
     border-radius: 10px;
-    float: left;
-    margin-bottom: 15px;
     border: 1px dotted #847461;
     padding: 8px;
+    margin-bottom: 15px;
+    break-inside: avoid;
 }
 
-#bookmarks div:hover {
+#bookmarks .grid-item:hover {
     border: 1px solid #2c4d67;
 }
 
@@ -80,8 +82,4 @@ body {
     position: relative;
     top: 3px;
     left: -5px;
-}
-
-.grid-item {
-    width: 220px;
 }
