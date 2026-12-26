@@ -58,11 +58,11 @@ function initBookmarks() {
 
 /**
  * Log errors to console.
- * @param {string} msg error message
+ * @param {...*} args values to log
  * @private
  */
-function logError(msg) {
-    console.error('Favilicous error: ' + msg);
+function logError(...args) {
+    console.error('Favilicous error:', ...args);
 }
 
 
