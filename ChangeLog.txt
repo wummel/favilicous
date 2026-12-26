@@ -1,4 +1,4 @@
-0.22 (released xx.xx.xxxx)
+0.22 (released 26.12.2026)
   * Remove embedded jquery and masonry, use vanilla js and css columns
   * Several code cleanups and minor bug fixes.
   * Updated code to manifest v3
