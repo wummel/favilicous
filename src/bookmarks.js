@@ -7,7 +7,9 @@ let bookmarksEl = null;
 
 /**
  * Bookmark folder elements, indexed by bookmark folder ID.
- * @type {Map<string, {div: Element, ul: Element, title: Element}>}
+ * `isRoot` is true for folders displayed at top level, i.e. direct children
+ * of a root bookmark folder.
+ * @type {Map<string, {div: Element, ul: Element, title: Element, isRoot: boolean}>}
  * @private
  */
 const folderEls = new Map();
@@ -96,8 +98,6 @@ function handleRoot(tree) {
             });
         }
     });
-    browser.storage.session.set({bookmarkFolders: [...folderEls.keys()]})
-        .catch(logError);
 }
 
 
@@ -139,10 +139,11 @@ function isWebURL(urlObject) {
 /**
  * Build the grid-item div for a bookmark folder.
  * @param {BookmarkTreeNode} bookmark the bookmark folder node
- * @return {{div: Element, ul: Element, title: Element}}
+ * @param {boolean} isRoot true if the folder is displayed at top level
+ * @return {{div: Element, ul: Element, title: Element, isRoot: boolean}}
  * @private
  */
-function createFolderEls(bookmark) {
+function createFolderEls(bookmark, isRoot) {
     const div = el('div', {'class': 'grid-item'});
     const title = el('a', {
         'class': 'group_title',
@@ -152,7 +153,7 @@ function createFolderEls(bookmark) {
     });
     const ul = el('ul');
     div.append(title, ul);
-    const els = {div, ul, title};
+    const els = {div, ul, title, isRoot};
     folderEls.set(bookmark.id, els);
     bookmarksEl.append(div);
     return els;
@@ -173,7 +174,7 @@ function handleRootFolder(bookmark) {
             // it is a link
             if (isDisplayableLink(child.url)) {
                 if (!folderElsEntry) {
-                    folderElsEntry = createFolderEls(bookmark);
+                    folderElsEntry = createFolderEls(bookmark, true);
                 }
                 folderElsEntry.ul.append(getLinkEl(child));
             }
@@ -196,7 +197,7 @@ function handleRootFolder(bookmark) {
  */
 function handleFolder(bookmark) {
     if (!bookmark.children) return;
-    const els = createFolderEls(bookmark);
+    const els = createFolderEls(bookmark, false);
     fillFolder(bookmark.children, els, bookmark.id);
 }
 
@@ -233,10 +234,9 @@ function fillFolder(children, els, divId) {
  * @param {string} divId the id of the folder div
  * @param {BookmarkTreeNode} folder the folder node
  * @param {Array<BookmarkTreeNode>} children list of folder children nodes
- * @param {Array<string>} bookmarkFolders IDs of folders displayed at top level
  * @private
  */
-function replaceFolderChildren(divId, folder, children, bookmarkFolders) {
+function replaceFolderChildren(divId, folder, children) {
     const els = folderEls.get(divId);
     if (!els) {
         logError('unknown bookmark folder element: ' + divId);
@@ -245,7 +245,7 @@ function replaceFolderChildren(divId, folder, children, bookmarkFolders) {
     els.title.textContent = getBookmarkTitle(folder);
     els.ul.replaceChildren();
     fillFolder(children, els, divId);
-    if (!bookmarkFolders.includes(folder.id)) {
+    if (!els.isRoot) {
         // if it is not a direct child of a root folder add link to go back
         const back = el('a', {
             'class': 'group_back',
@@ -270,12 +270,11 @@ function replaceFolderChildren(divId, folder, children, bookmarkFolders) {
  */
 async function changeFolder(divId, folderId) {
     try {
-        const [folder, children, bookmarkFolders] = await Promise.all([
+        const [folder, children] = await Promise.all([
             browser.bookmarks.get(folderId).then(result => result[0]),
-            browser.bookmarks.getChildren(folderId),
-            getBookmarkFolders()
+            browser.bookmarks.getChildren(folderId)
         ]);
-        replaceFolderChildren(divId, folder, children, bookmarkFolders);
+        replaceFolderChildren(divId, folder, children);
     } catch (error) {
         logError(error);
     }
@@ -398,25 +397,11 @@ function removeScheme(url) {
 
 
 /**
- * Get stored bookmark folders.
- * @return {Promise<Array<string>>}
- * @private
- */
-async function getBookmarkFolders() {
-    const {bookmarkFolders = []} = await browser.storage.session.get('bookmarkFolders');
-    return bookmarkFolders;
-}
-
-
-/**
  * Initialize bookmarks on page load.
  */
-async function init() {
+function init() {
     bookmarksEl = document.getElementById('bookmarks');
-    await browser.storage.session.clear();
     initBookmarks();
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-    init().catch(logError);
-});
+document.addEventListener('DOMContentLoaded', init);
