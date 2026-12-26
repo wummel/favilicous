@@ -102,37 +102,36 @@ function handleRoot(tree) {
 
 
 /**
- * Protocols of bookmark URLs that are allowed to be displayed.
- * @type {Set<string>}
+ * Parse a bookmark URL if it is allowed to be displayed.
+ * Only URLs with an http: or https: protocol are allowed; javascript:, data:
+ * and other schemes are rejected.
+ * @param {string} url the URL to parse
+ * @return {URL|null} parsed URL, or null if the URL is malformed or disallowed
  * @private
  */
-const DISPLAYABLE_PROTOCOLS = new Set(['http:', 'https:']);
+function parseWebUrl(url) {
+    let urlObject;
+    try {
+        urlObject = new URL(url);
+    } catch {
+        return null;
+    }
+    if (urlObject.protocol !== 'http:' && urlObject.protocol !== 'https:') {
+        return null;
+    }
+    return urlObject;
+}
 
 
 /**
  * Check if given URL should be displayed.
- * Only URLs with an allowed protocol (http:, https:, ftp:) are displayed.
+ * Only http: and https: URLs are displayed.
  * @param {string} url the URL to check
  * @return {boolean} true if URL is to be displayed, else false
  * @private
  */
 function isDisplayableLink(url) {
-    try {
-        return DISPLAYABLE_PROTOCOLS.has(new URL(url).protocol);
-    } catch {
-        return false;
-    }
-}
-
-
-/**
- * Check if URL is an http or https URL.
- * @param {URL} urlObject the parsed URL
- * @return {boolean}
- * @private
- */
-function isWebURL(urlObject) {
-    return urlObject.protocol === 'http:' || urlObject.protocol === 'https:';
+    return parseWebUrl(url) !== null;
 }
 
 
@@ -385,16 +384,13 @@ function getFaviconSrc(url) {
         // per default return a folder icon
         return 'images/folder.png';
     }
-    let urlObject;
-    try {
-        urlObject = new URL(url);
-    } catch {
-        // malformed bookmark URL
+    const urlObject = parseWebUrl(url);
+    if (urlObject === null) {
+        // malformed or non-web bookmark URL
         return 'images/bookmark.png';
     }
     const hostname = urlObject.hostname;
-    if (!isWebURL(urlObject) ||
-        hostname === 'localhost' ||
+    if (hostname === 'localhost' ||
         hostname.endsWith('.localhost') ||
         /^[0-9]+(\.[0-9]+){3}$/.test(hostname) ||
         hostname.startsWith('[') ||
