@@ -68,18 +68,6 @@ clean:
 	rm -rf $(build_dir)
 	rm -f $(base_name) *-stamp
 
-.PHONY: bumpversion-major
-bumpversion-major:	## bump the major part of version number
-	@python3 -c "import json; d=json.load(open('src/manifest.json')); print('Old version:', d['version'])"
-	@python3 -c "import json; d=json.load(open('src/manifest.json')); v = d['version'].split('.'); v[0] = str(int(v[0])+1); v[1] = '0'; d['version'] = u'.'.join(v); fh = open('src/manifest.json', 'w'); json.dump(d, fh, indent=2, sort_keys=True, separators=(',', ': ')); fh.flush(); fh.close()"
-	@python3 -c "import json; d=json.load(open('src/manifest.json')); print('New version:', d['version'])"
-
-.PHONY: bumpversion-minor
-bumpversion-minor:	## bump the minor part of version number
-	@python3 -c "import json; d=json.load(open('src/manifest.json')); print('Old version:', d['version'])"
-	@python3 -c "import json; d=json.load(open('src/manifest.json')); v = d['version'].split('.'); v[1] = str(int(v[1])+1); d['version'] = u'.'.join(v); fh = open('src/manifest.json', 'w'); json.dump(d, fh, indent=2, sort_keys=True, separators=(',', ': ')); fh.flush(); fh.close()"
-	@python3 -c "import json; d=json.load(open('src/manifest.json')); print('New version:', d['version'])"
-
 
 ############ Requirements ############
 
