@@ -121,5 +121,5 @@ lint-js:
 	$(node_bindir)/eslint src
 
 .PHONY: lint-npm
-lint-npm:	## fix security vulnerabilities in npm-installed packages
-	npm audit fix
+lint-npm:	## check for security vulnerabilities in npm-installed packages
+	npm audit
