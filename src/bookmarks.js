@@ -104,16 +104,23 @@ function handleRoot(tree) {
 
 
 /**
- * Check if given URL should be ignored.
- * Ignored URLs are place: and data: URLs.
- * @param {string} url the URL to check
- * @return {boolean} true if URL is to be ignored, else false
+ * Protocols of bookmark URLs that are allowed to be displayed.
+ * @type {Set<string>}
  * @private
  */
-function ignoreLink(url) {
+const DISPLAYABLE_PROTOCOLS = new Set(['http:', 'https:', 'ftp:']);
+
+
+/**
+ * Check if given URL should be displayed.
+ * Only URLs with an allowed protocol (http:, https:, ftp:) are displayed.
+ * @param {string} url the URL to check
+ * @return {boolean} true if URL is to be displayed, else false
+ * @private
+ */
+function isDisplayableLink(url) {
     try {
-        const protocol = new URL(url).protocol;
-        return protocol === 'place:' || protocol === 'data:';
+        return DISPLAYABLE_PROTOCOLS.has(new URL(url).protocol);
     } catch {
         return false;
     }
@@ -166,7 +173,7 @@ function handleRootFolder(bookmark) {
         if (child.type === 'bookmark' ||
             (child.type === undefined && child.url !== undefined)) {
             // it is a link
-            if (!ignoreLink(child.url)) {
+            if (isDisplayableLink(child.url)) {
                 if (!folderElsEntry) {
                     folderElsEntry = createFolderEls(bookmark);
                 }
@@ -206,7 +213,7 @@ function handleFolder(bookmark) {
 function fillFolder(children, els, divId) {
     children.forEach(function(child) {
         if (child.type === 'bookmark') {
-            if (!ignoreLink(child.url)) {
+            if (isDisplayableLink(child.url)) {
                 // add link to list
                 els.ul.append(getLinkEl(child));
             }
