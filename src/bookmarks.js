@@ -147,7 +147,7 @@ function createFolderEls(bookmark, isRoot) {
     const title = el('button', {
         'type': 'button',
         'class': 'group_title',
-        'title': bookmark.title,
+        'title': getBookmarkTitle(bookmark),
         'text': getBookmarkTitle(bookmark)
     });
     const ul = el('ul');
@@ -178,10 +178,10 @@ function getNodeType(node) {
  * Render a child node inside a folder's ul.
  * @param {BookmarkTreeNode} child the child node
  * @param {Element} ul the folder list element
- * @param {string} divId the id of the folder div
+ * @param {string} folderId the id of the folder being displayed
  * @private
  */
-function appendChild(child, ul, divId) {
+function appendChild(child, ul, folderId) {
     switch (getNodeType(child)) {
     case 'bookmark':
         if (isDisplayableLink(child.url)) {
@@ -189,7 +189,7 @@ function appendChild(child, ul, divId) {
         }
         break;
     case 'folder':
-        ul.append(getSubfolderEl(child, divId));
+        ul.append(getSubfolderEl(child, folderId));
         break;
     case 'separator':
         ul.append(el('li', {}, el('hr')));
@@ -204,11 +204,11 @@ function appendChild(child, ul, divId) {
  * Fill a folder's ul with its children.
  * @param {Array<BookmarkTreeNode>} children the folder children
  * @param {Element} ul folder list element
- * @param {string} divId the id of the folder div
+ * @param {string} folderId the id of the folder being displayed
  * @private
  */
-function fillFolder(children, ul, divId) {
-    children.forEach(child => appendChild(child, ul, divId));
+function fillFolder(children, ul, folderId) {
+    children.forEach(child => appendChild(child, ul, folderId));
 }
 
 
@@ -255,20 +255,20 @@ function handleRootFolder(bookmark) {
 
 /**
  * Replace div contents with children of a certain folder.
- * @param {string} divId the id of the folder div
+ * @param {string} folderId the id of the folder being displayed
  * @param {BookmarkTreeNode} folder the folder node
  * @param {Array<BookmarkTreeNode>} children list of folder children nodes
  * @private
  */
-function replaceFolderChildren(divId, folder, children) {
-    const els = folderEls.get(divId);
+function replaceFolderChildren(folderId, folder, children) {
+    const els = folderEls.get(folderId);
     if (!els) {
-        logError('unknown bookmark folder element: ' + divId);
+        logError('unknown bookmark folder element: ' + folderId);
         return;
     }
     els.title.textContent = getBookmarkTitle(folder);
     els.ul.replaceChildren();
-    fillFolder(children, els.ul, divId);
+    fillFolder(children, els.ul, folderId);
     if (!els.isRoot) {
         // if it is not a direct child of a root folder add button to go back
         const back = el('button', {
@@ -277,7 +277,7 @@ function replaceFolderChildren(divId, folder, children) {
             'text': '<< Back'
         });
         back.addEventListener('click', function() {
-            changeFolder(divId, folder.parentId);
+            changeFolder(folderId, folder.parentId);
         });
         els.ul.append(el('li', {}, back));
     }
@@ -287,17 +287,17 @@ function replaceFolderChildren(divId, folder, children) {
 
 /**
  * Replace div contents with bookmarks of given folder ID.
- * @param {string} divId id of <div> element
- * @param {string} folderId id of bookmark folder node
+ * @param {string} displayFolderId id of the folder being displayed
+ * @param {string} folderId id of bookmark folder node to show
  * @private
  */
-async function changeFolder(divId, folderId) {
+async function changeFolder(displayFolderId, folderId) {
     try {
         const [folder, children] = await Promise.all([
             browser.bookmarks.get(folderId).then(result => result[0]),
             browser.bookmarks.getChildren(folderId)
         ]);
-        replaceFolderChildren(divId, folder, children);
+        replaceFolderChildren(displayFolderId, folder, children);
     } catch (error) {
         logError(error);
     }
@@ -311,7 +311,7 @@ async function changeFolder(divId, folderId) {
  * @private
  */
 function getBookmarkTitle(bookmark) {
-    let s = bookmark.title;
+    let s = bookmark.title?.trim();
     if (!s) {
         // use URL name without scheme if there is no title
         s = bookmark.url ? removeScheme(bookmark.url) : '';
@@ -329,7 +329,7 @@ function getBookmarkTitle(bookmark) {
 function getLinkEl(bookmark) {
     const a = el('a', {
         'href': bookmark.url,
-        'title': bookmark.title,
+        'title': getBookmarkTitle(bookmark),
         'rel': 'noreferrer'
     }, getFavicon(bookmark.url), el('span', {'text': getBookmarkTitle(bookmark)}));
     return el('li', {}, a);
@@ -339,17 +339,17 @@ function getLinkEl(bookmark) {
 /**
  * Get element for bookmark subfolder.
  * @param {BookmarkTreeNode} folder The bookmark folder node
- * @param {string} divId the id of the folder div
+ * @param {string} folderId the id of the folder being displayed
  * @return {Element}
  * @private
  */
-function getSubfolderEl(folder, divId) {
+function getSubfolderEl(folder, folderId) {
     const button = el('button', {
         'type': 'button',
-        'title': folder.title
+        'title': getBookmarkTitle(folder)
     }, getFavicon(folder.url), el('span', {}, el('b', {'text': getBookmarkTitle(folder)})));
     button.addEventListener('click', function() {
-        changeFolder(divId, folder.id);
+        changeFolder(folderId, folder.id);
     });
     return el('li', {}, button);
 }
