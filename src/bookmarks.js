@@ -238,6 +238,10 @@ function fillFolder(children, els, divId) {
  */
 function replaceFolderChildren(divId, folder, children, bookmarkFolders) {
     const els = folderEls.get(divId);
+    if (!els) {
+        logError('unknown bookmark folder element: ' + divId);
+        return;
+    }
     els.title.textContent = getBookmarkTitle(folder);
     els.ul.replaceChildren();
     fillFolder(children, els, divId);
