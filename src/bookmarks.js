@@ -1,5 +1,3 @@
-/* global initI18nHtml */
-
 /**
  * The #bookmarks container element.
  * @type {Element}
@@ -415,6 +413,5 @@ async function init() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    initI18nHtml();
     init().catch(logError);
 });
