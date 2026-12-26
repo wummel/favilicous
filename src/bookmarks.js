@@ -331,7 +331,7 @@ function getLinkEl(bookmark) {
         'href': bookmark.url,
         'title': bookmark.title,
         'rel': 'noreferrer'
-    }, getFavicon(bookmark.url), getBookmarkTitle(bookmark));
+    }, getFavicon(bookmark.url), el('span', {'text': getBookmarkTitle(bookmark)}));
     return el('li', {}, a);
 }
 
@@ -347,7 +347,7 @@ function getSubfolderEl(folder, divId) {
     const button = el('button', {
         'type': 'button',
         'title': folder.title
-    }, getFavicon(folder.url), el('b', {'text': getBookmarkTitle(folder)}));
+    }, getFavicon(folder.url), el('span', {}, el('b', {'text': getBookmarkTitle(folder)})));
     button.addEventListener('click', function() {
         changeFolder(divId, folder.id);
     });
