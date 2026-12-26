@@ -111,8 +111,23 @@ function handleRoot(tree) {
  * @private
  */
 function ignoreLink(url) {
-    return (url.lastIndexOf('place:', 0) === 0 ||
-            url.lastIndexOf('data:', 0) === 0);
+    try {
+        const protocol = new URL(url).protocol;
+        return protocol === 'place:' || protocol === 'data:';
+    } catch {
+        return false;
+    }
+}
+
+
+/**
+ * Check if URL is an http or https URL.
+ * @param {URL} urlObject the parsed URL
+ * @return {boolean}
+ * @private
+ */
+function isWebURL(urlObject) {
+    return urlObject.protocol === 'http:' || urlObject.protocol === 'https:';
 }
 
 
@@ -266,9 +281,9 @@ async function changeFolder(divId, folderId) {
  */
 function getBookmarkTitle(bookmark) {
     let s = bookmark.title;
-    if (s.length < 1) {
+    if (!s) {
         // use URL name without scheme if there is no title
-        s = removeScheme(bookmark.url);
+        s = bookmark.url ? removeScheme(bookmark.url) : '';
     }
     return s;
 }
@@ -333,27 +348,30 @@ function getFavicon(url) {
  * @private
  */
 function getFaviconSrc(url) {
-    if (url !== undefined && url !== '') {
-        const ipv4_address_regex = /^([0-9]+\.){3}[0-9]+$/;
-        const onion_address_regex = /\.onion$/;
-        // use favicon url chrome://favicon/$url
-        // XXX favicon cache is not supported in Firefox
-        // https://bugzilla.mozilla.org/show_bug.cgi?id=1315616
-        //return 'chrome://favicon/' + url;
-        const urlObject = new URL(url);
-        if (!urlObject.protocol.startsWith('http') ||
-            urlObject.hostname === 'localhost' ||
-            urlObject.hostname.match(ipv4_address_regex) ||
-            urlObject.hostname.match(onion_address_regex) ||
-            !window.navigator.onLine) {
-            // use plain bookmark icon
-            return 'images/bookmark.png';
-        }
-        // use unofficial(?) favicon cache from duckduckgo
-        return 'https://icons.duckduckgo.com/ip3/' + urlObject.host + '.ico';
+    if (url === undefined || url === '') {
+        // per default return a folder icon
+        return 'images/folder.png';
     }
-    // per default return a folder icon
-    return 'images/folder.png';
+    let urlObject;
+    try {
+        urlObject = new URL(url);
+    } catch {
+        // malformed bookmark URL
+        return 'images/bookmark.png';
+    }
+    const hostname = urlObject.hostname;
+    if (!isWebURL(urlObject) ||
+        hostname === 'localhost' ||
+        hostname.endsWith('.localhost') ||
+        /^[0-9]+(\.[0-9]+){3}$/.test(hostname) ||
+        hostname.startsWith('[') ||
+        hostname.endsWith('.onion') ||
+        !window.navigator.onLine) {
+        // use plain bookmark icon
+        return 'images/bookmark.png';
+    }
+    // use unofficial(?) favicon cache from duckduckgo
+    return 'https://icons.duckduckgo.com/ip3/' + hostname + '.ico';
 }
 
 
@@ -365,11 +383,7 @@ function getFaviconSrc(url) {
  * @private
  */
 function removeScheme(url) {
-    if (url.indexOf(':') !== -1)
-        url = url.substring(0, url.indexOf(':'));
-    // remove leading '//'
-    url = url.replace(/^\/\//, '');
-    return url;
+    return url.replace(/^[a-z][a-z0-9+.-]*:(\/\/)?/i, '');
 }
 
 
