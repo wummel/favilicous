@@ -161,69 +161,94 @@ function createFolderEls(bookmark, isRoot) {
 
 
 /**
- * Display bookmarks from root folder.
- * @param {BookmarkTreeNode} bookmark the bookmark folder node
+ * Return the type of a bookmark node.
+ * Older data may omit the type of a bookmark; infer it from the URL.
+ * @param {BookmarkTreeNode} node the bookmark node
+ * @return {string} 'bookmark', 'folder', 'separator' or the raw type
  * @private
  */
-function handleRootFolder(bookmark) {
-    if (!bookmark.children) return;
-    let folderElsEntry = null;
-    bookmark.children.forEach(function(child) {
-        if (child.type === 'bookmark' ||
-            (child.type === undefined && child.url !== undefined)) {
-            // it is a link
-            if (isDisplayableLink(child.url)) {
-                if (!folderElsEntry) {
-                    folderElsEntry = createFolderEls(bookmark, true);
-                }
-                folderElsEntry.ul.append(getLinkEl(child));
-            }
-        } else if (child.type === 'folder') {
-            // it is a folder
-            handleFolder(child);
-        } else if (child.type === 'separator') {
-            // ignore
-        } else {
-            logError('unknown bookmark type in root folder: ' + child.type);
-        }
-    });
+function getNodeType(node) {
+    if (node.type === undefined && node.url !== undefined) {
+        return 'bookmark';
+    }
+    return node.type;
 }
 
 
 /**
- * Callback function for subfolders.
- * @param {BookmarkTreeNode} bookmark the bookmark folder node
+ * Render a child node inside a folder's ul.
+ * @param {BookmarkTreeNode} child the child node
+ * @param {Element} ul the folder list element
+ * @param {string} divId the id of the folder div
  * @private
  */
-function handleFolder(bookmark) {
-    if (!bookmark.children) return;
-    const els = createFolderEls(bookmark, false);
-    fillFolder(bookmark.children, els, bookmark.id);
+function appendChild(child, ul, divId) {
+    switch (getNodeType(child)) {
+    case 'bookmark':
+        if (isDisplayableLink(child.url)) {
+            ul.append(getLinkEl(child));
+        }
+        break;
+    case 'folder':
+        ul.append(getSubfolderEl(child, divId));
+        break;
+    case 'separator':
+        ul.append(el('li', {}, el('hr')));
+        break;
+    default:
+        logError('unknown bookmark type in folder: ' + child.type);
+    }
 }
 
 
 /**
  * Fill a folder's ul with its children.
  * @param {Array<BookmarkTreeNode>} children the folder children
- * @param {{div: Element, ul: Element, title: Element}} els folder elements
+ * @param {Element} ul folder list element
  * @param {string} divId the id of the folder div
  * @private
  */
-function fillFolder(children, els, divId) {
-    children.forEach(function(child) {
-        if (child.type === 'bookmark') {
-            if (isDisplayableLink(child.url)) {
-                // add link to list
-                els.ul.append(getLinkEl(child));
-            }
-        } else if (child.type === 'folder') {
-            // add folder link
-            els.ul.append(getSubfolderEl(child, divId));
-        } else if (child.type === 'separator') {
-            // add separator
-            els.ul.append(el('li', {}, el('hr')));
-        } else {
-            logError('unknown bookmark type in folder: ' + child.type);
+function fillFolder(children, ul, divId) {
+    children.forEach(child => appendChild(child, ul, divId));
+}
+
+
+/**
+ * Build and display a folder from a bookmark node.
+ * @param {BookmarkTreeNode} bookmark the bookmark folder node
+ * @param {boolean} isRoot true if the folder is displayed at top level
+ * @return {{div: Element, ul: Element, title: Element, isRoot: boolean}|null}
+ *     folder elements, or null if the folder has no children
+ * @private
+ */
+function renderFolder(bookmark, isRoot) {
+    if (!bookmark.children) return null;
+    const els = createFolderEls(bookmark, isRoot);
+    fillFolder(bookmark.children, els.ul, bookmark.id);
+    return els;
+}
+
+
+/**
+ * Display bookmarks from root folder.
+ * Root folders (eg. the 'Bookmark Bar' and 'Other Bookmarks') are immediate
+ * children of the root bookmark. A root folder is shown only if it has
+ * displayable links; nested folders are always shown.
+ * @param {BookmarkTreeNode} bookmark the bookmark folder node
+ * @private
+ */
+function handleRootFolder(bookmark) {
+    if (!bookmark.children) return;
+    const hasLinks = bookmark.children.some(function(child) {
+        return getNodeType(child) === 'bookmark' && isDisplayableLink(child.url);
+    });
+    if (hasLinks) {
+        renderFolder(bookmark, true);
+        return;
+    }
+    bookmark.children.forEach(function(child) {
+        if (getNodeType(child) === 'folder') {
+            renderFolder(child, false);
         }
     });
 }
@@ -244,7 +269,7 @@ function replaceFolderChildren(divId, folder, children) {
     }
     els.title.textContent = getBookmarkTitle(folder);
     els.ul.replaceChildren();
-    fillFolder(children, els, divId);
+    fillFolder(children, els.ul, divId);
     if (!els.isRoot) {
         // if it is not a direct child of a root folder add link to go back
         const back = el('a', {
