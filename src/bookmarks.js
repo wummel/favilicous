@@ -1,10 +1,11 @@
 /* global initI18nHtml */
 
 /**
- * The background page.
+ * The #bookmarks container element.
+ * @type {Element}
  * @private
  */
-let bgPage = null;
+let bookmarksEl = null;
 
 /**
  * Bookmark folder elements, indexed by bookmark folder ID.
@@ -12,13 +13,6 @@ let bgPage = null;
  * @private
  */
 const folderEls = new Map();
-
-/**
- * The #bookmarks container element.
- * @type {Element}
- * @private
- */
-let bookmarksEl = null;
 
 
 /**
@@ -46,31 +40,18 @@ function el(tag, attrs, ...children) {
 
 
 /**
- * Get stored bookmark folders.
- * @return {Object<string, number>}
- * @private
- */
-function getBookmarkFolders() {
-    return bgPage.bookmarkFolders;
-}
-
-
-/**
  * Register bookmark change listeners and display bookmarks.
  * @public
  */
 function initBookmarks() {
-    if (!bgPage.bookmarksInitialized) {
-        bgPage.bookmarksInitialized = true;
-        browser.bookmarks.onChanged.addListener(clearCache);
-        // XXX unsupported in Firefox
-        //browser.bookmarks.onChildrenReordered.addListener(clearCache);
-        browser.bookmarks.onCreated.addListener(clearCache);
-        // XXX unsupported in Firefox
-        //browser.bookmarks.onImportEnded.addListener(clearCache);
-        browser.bookmarks.onMoved.addListener(clearCache);
-        browser.bookmarks.onRemoved.addListener(clearCache);
-    }
+    browser.bookmarks.onChanged.addListener(displayBookmarks);
+    // XXX unsupported in Firefox
+    //browser.bookmarks.onChildrenReordered.addListener(displayBookmarks);
+    browser.bookmarks.onCreated.addListener(displayBookmarks);
+    // XXX unsupported in Firefox
+    //browser.bookmarks.onImportEnded.addListener(displayBookmarks);
+    browser.bookmarks.onMoved.addListener(displayBookmarks);
+    browser.bookmarks.onRemoved.addListener(displayBookmarks);
     displayBookmarks();
 }
 
@@ -90,18 +71,13 @@ function logError(msg) {
  * Needs the "bookmarks" permission.
  * @private
  */
-function displayBookmarks() {
-    browser.bookmarks.getTree().then(handleRoot, logError);
-}
-
-
-/**
- * Clear cached html and bookmark folders and redisplay bookmarks.
- * Called when bookmark data changes.
- * @private
- */
-function clearCache() {
-    window.location.reload(true);
+async function displayBookmarks() {
+    try {
+        const tree = await browser.bookmarks.getTree();
+        handleRoot(tree);
+    } catch (error) {
+        logError(error);
+    }
 }
 
 
@@ -122,30 +98,8 @@ function handleRoot(tree) {
             });
         }
     });
-    fillBookmarkFolders(tree);
-}
-
-
-/**
- * Fill global bookmarkFolders variable.
- * @param {Array<BookmarkTreeNode>} tree Array with root bookmark folder
- * @private
- */
-function fillBookmarkFolders(tree) {
-    const bookmarkFolders = getBookmarkFolders();
-    tree.forEach(function(root) {
-        if (root.children) {
-            root.children.forEach(function(child) {
-                bookmarkFolders[child.id] = 1;
-                if (child.children) {
-                    child.children.forEach(function(entry) {
-                        if (entry.url === undefined)
-                            bookmarkFolders[entry.id] = 1;
-                    });
-                }
-            });
-        }
-    });
+    browser.storage.session.set({bookmarkFolders: [...folderEls.keys()]})
+        .catch(logError);
 }
 
 
@@ -259,14 +213,15 @@ function fillFolder(children, els, divId) {
  * @param {string} divId the id of the folder div
  * @param {BookmarkTreeNode} folder the folder node
  * @param {Array<BookmarkTreeNode>} children list of folder children nodes
+ * @param {Array<string>} bookmarkFolders IDs of folders displayed at top level
  * @private
  */
-function replaceFolderChildren(divId, folder, children) {
+function replaceFolderChildren(divId, folder, children, bookmarkFolders) {
     const els = folderEls.get(divId);
     els.title.textContent = getBookmarkTitle(folder);
     els.ul.replaceChildren();
     fillFolder(children, els, divId);
-    if (!(folder.id in getBookmarkFolders())) {
+    if (!bookmarkFolders.includes(folder.id)) {
         // if it is not a direct child of a root folder add link to go back
         const back = el('a', {
             'class': 'group_back',
@@ -289,20 +244,17 @@ function replaceFolderChildren(divId, folder, children) {
  * @param {string} folderId id of bookmark folder node
  * @private
  */
-function changeFolder(divId, folderId) {
-    console.log('div=' + divId + ' folder=' + folderId);
-    const els = folderEls.get(divId);
-    if (els) els.div.hidden = true;
-    browser.bookmarks.get(folderId).then(
-        function(result) {
-            const folder = result[0];
-            browser.bookmarks.getChildren(folderId).then(
-                function(children) {
-                    replaceFolderChildren(divId, folder, children);
-                },
-                logError);
-        },
-        logError);
+async function changeFolder(divId, folderId) {
+    try {
+        const [folder, children, bookmarkFolders] = await Promise.all([
+            browser.bookmarks.get(folderId).then(result => result[0]),
+            browser.bookmarks.getChildren(folderId),
+            getBookmarkFolders()
+        ]);
+        replaceFolderChildren(divId, folder, children, bookmarkFolders);
+    } catch (error) {
+        logError(error);
+    }
 }
 
 
@@ -422,21 +374,26 @@ function removeScheme(url) {
 
 
 /**
+ * Get stored bookmark folders.
+ * @return {Promise<Array<string>>}
+ * @private
+ */
+async function getBookmarkFolders() {
+    const {bookmarkFolders = []} = await browser.storage.session.get('bookmarkFolders');
+    return bookmarkFolders;
+}
+
+
+/**
  * Initialize bookmarks on page load.
  */
+async function init() {
+    bookmarksEl = document.getElementById('bookmarks');
+    await browser.storage.session.clear();
+    initBookmarks();
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     initI18nHtml();
-    bookmarksEl = document.getElementById('bookmarks');
-    bgPage = browser.extension.getBackgroundPage();
-    if (bgPage) {
-        document.getElementById('bgPageNotReady').hidden = true;
-        initBookmarks();
-    } else {
-        // since the background.html takes a while to start, and
-        // getBackgroundPage() returns null before that, try again after
-        // a short wait time.
-        window.setTimeout(function() {
-            window.location.reload(true);
-        }, 250);
-    }
+    init().catch(logError);
 });

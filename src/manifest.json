@@ -1,29 +1,34 @@
 {
-  "background": {
-    "scripts": [
-      "background.js"
-    ]
-  },
-  "chrome_url_overrides": {
-    "newtab": "newtab.html"
-  },
-  "content_security_policy": "object-src 'none'; script-src 'self'; img-src 'self' https://icons.duckduckgo.com",
-  "default_locale": "en",
+  "manifest_version": 3,
+  "name": "Favilicous2",
   "description": "Displays bookmarks in the new-tab page.",
+  "version": "0.21",
+  "default_locale": "en",
   "homepage_url": "https://github.com/wummel/favilicous/",
   "icons": {
     "128": "images/icon128.png",
     "16": "images/icon16.png",
     "48": "images/icon48.png"
   },
-  "manifest_version": 2,
-  "minimum_chrome_version": "18",
-  "name": "Favilicous2",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; img-src 'self' https://icons.duckduckgo.com"
+  },
   "permissions": [
-    "bookmarks"
+    "bookmarks",
+    "storage"
   ],
-  "version": "0.21",
-  "web_accessible_resources": [
-    "newtab.html"
-  ]
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "favilicous2@wummel.github.io",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
 }
