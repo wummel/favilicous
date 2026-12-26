@@ -118,7 +118,7 @@ lint-webext:
 
 .PHONY: lint-js
 lint-js:
-	$(node_bindir)/eslint src/bookmarks.js src/language.js
+	$(node_bindir)/eslint src
 
 .PHONY: lint-npm
 lint-npm:	## fix security vulnerabilities in npm-installed packages
