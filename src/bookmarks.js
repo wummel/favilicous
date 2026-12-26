@@ -303,7 +303,8 @@ function getBookmarkTitle(bookmark) {
 function getLinkEl(bookmark) {
     const a = el('a', {
         'href': bookmark.url,
-        'title': bookmark.title
+        'title': bookmark.title,
+        'rel': 'noreferrer'
     }, getFavicon(bookmark.url), getBookmarkTitle(bookmark));
     return el('li', {}, a);
 }
