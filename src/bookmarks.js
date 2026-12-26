@@ -144,9 +144,9 @@ function isDisplayableLink(url) {
  */
 function createFolderEls(bookmark, isRoot) {
     const div = el('div', {'class': 'grid-item'});
-    const title = el('a', {
+    const title = el('button', {
+        'type': 'button',
         'class': 'group_title',
-        'href': '#',
         'title': bookmark.title,
         'text': getBookmarkTitle(bookmark)
     });
@@ -270,14 +270,13 @@ function replaceFolderChildren(divId, folder, children) {
     els.ul.replaceChildren();
     fillFolder(children, els.ul, divId);
     if (!els.isRoot) {
-        // if it is not a direct child of a root folder add link to go back
-        const back = el('a', {
+        // if it is not a direct child of a root folder add button to go back
+        const back = el('button', {
+            'type': 'button',
             'class': 'group_back',
-            'href': '#',
             'text': '<< Back'
         });
-        back.addEventListener('click', function(e) {
-            e.preventDefault();
+        back.addEventListener('click', function() {
             changeFolder(divId, folder.parentId);
         });
         els.ul.append(el('li', {}, back));
@@ -345,15 +344,14 @@ function getLinkEl(bookmark) {
  * @private
  */
 function getSubfolderEl(folder, divId) {
-    const a = el('a', {
-        'href': '#',
+    const button = el('button', {
+        'type': 'button',
         'title': folder.title
     }, getFavicon(folder.url), el('b', {'text': getBookmarkTitle(folder)}));
-    a.addEventListener('click', function(e) {
-        e.preventDefault();
+    button.addEventListener('click', function() {
         changeFolder(divId, folder.id);
     });
-    return el('li', {}, a);
+    return el('li', {}, button);
 }
 
 

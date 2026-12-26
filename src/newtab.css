@@ -30,6 +30,16 @@ body {
     margin-left: 5px;
 }
 
+button.group_title,
+button.group_back,
+#bookmarks ul li button {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+}
+
 .group_title:hover {
     color: #1f68a0;
 }
@@ -40,7 +50,7 @@ body {
 
 .group_back:hover {
     cursor: pointer;
-    color: #cc0000 !important;
+    color: #cc0000;
 }
 
 #bookmarks ul {
@@ -54,7 +64,8 @@ body {
     margin-bottom: 3px;
 }
 
-#bookmarks ul li a {
+#bookmarks ul li a,
+#bookmarks ul li button {
     color: #000000;
     font-family: Verdana, sans-serif;
     font-size: 0.9em;
@@ -67,14 +78,16 @@ body {
     text-overflow: ellipsis;
     padding-left: 5px;
     left: -7px;
-}
-
-#bookmarks ul li a:hover {
-    color: #1f68a0;
     cursor: pointer;
 }
 
-#bookmarks ul li a:focus {
+#bookmarks ul li a:hover,
+#bookmarks ul li button:hover {
+    color: #1f68a0;
+}
+
+#bookmarks ul li a:focus,
+#bookmarks ul li button:focus {
     outline: 1px solid #1f68a0;
 }
 
